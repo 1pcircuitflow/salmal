@@ -74,7 +74,7 @@ export interface Alternative {
   name: string;
   emoji: string;
   fitness_score: number;
-  estimated_used_price: number;
+  estimated_used_price: number | null;
   reason: string;
   coupang_url: string | null;
   sort_order: number;
@@ -85,10 +85,12 @@ export interface PriceAnalysis {
   product_id: string;
   listed_price: number;
   fair_price: number;
+  fair_price_range?: { min: number; max: number };
   new_lowest_price: number;
   price_grade: Grade;
   price_difference: number;
   analysis_text: string;
+  market_data_source?: string;
   raw_ai_response: Record<string, unknown> | null;
   created_at: string;
 }

@@ -1,7 +1,7 @@
 import {useCallback, useState} from 'react';
 import {useFlowStore} from '../stores/flowStore';
 import {supabase} from '../lib/supabase';
-import {FlowStep, ModelCandidate} from '../lib/types';
+import {FlowStep, ModelCandidate, Purpose} from '../lib/types';
 
 // 실제 Supabase Edge Function 사용
 const USE_MOCK_DATA = false;
@@ -97,6 +97,14 @@ const MOCK_PRICE_REFS = [
   {id: 'ref-3', price_analysis_id: 'mock-price-1', icon: '🥕', label: '당근마켓 유사 매물', price_text: '700,000~780,000원', tag: '매물', url: 'https://daangn.com', sort_order: 2},
 ];
 
+const MOCK_PURPOSES: Purpose[] = [
+  {id: 'game', icon: '🎮', label: '고사양 게임용', desc: 'AAA 게임, 스팀'},
+  {id: 'code', icon: '💻', label: '코딩용', desc: '개발환경, IDE'},
+  {id: 'video', icon: '🎬', label: '영상편집용', desc: '프리미어, 다빈치'},
+  {id: 'edu', icon: '📚', label: '교육용', desc: '문서작업, 온라인 강의'},
+  {id: 'other', icon: '✏️', label: '기타', desc: '직접 입력'},
+];
+
 const MOCK_MODEL_CANDIDATES: ModelCandidate[] = [
   {
     name: 'ASUS TUF Gaming F15 FX507ZC-HN002',
@@ -147,13 +155,40 @@ export function useAnalysisFlow() {
 
     try {
       console.log('[parse] calling edge function with url:', store.sharedUrl);
+
+      // 디버깅: raw fetch로 에러 body 확인
+      const session = await supabase.auth.getSession();
+      const token = session.data.session?.access_token;
+      console.log('[parse] auth token exists:', !!token);
+
       const {data, error} = await supabase.functions.invoke('parse-product', {
         body: {url: store.sharedUrl},
       });
       console.log('[parse] response data:', JSON.stringify(data)?.slice(0, 300));
       console.log('[parse] response error:', error);
 
-      if (error) throw error;
+      if (error) {
+        // non-2xx: raw fetch로 에러 body 직접 읽기
+        try {
+          const rawRes = await fetch(
+            `https://uoofrbpelocosaopthtc.supabase.co/functions/v1/parse-product`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvb2ZyYnBlbG9jb3Nhb3B0aHRjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIyNjE5MjksImV4cCI6MjA4NzgzNzkyOX0.SJYLz6AAn-UJSqZu8rMR1Dptws87ROqwAcZTfEr_oBU',
+              },
+              body: JSON.stringify({url: store.sharedUrl}),
+            },
+          );
+          const rawBody = await rawRes.text();
+          console.error('[parse] RAW response status:', rawRes.status, 'body:', rawBody);
+        } catch (rawErr: any) {
+          console.error('[parse] RAW fetch failed:', rawErr.message);
+        }
+        throw error;
+      }
 
       store.setProductData(data.product, data.specs);
       store.setStep('specResult');
@@ -244,9 +279,43 @@ export function useAnalysisFlow() {
     store.setStep('collectionPicker');
   }, [store]);
 
-  // Step 4a → Step 4b: Go to purpose selector
-  const goToPurpose = useCallback(() => {
+  // Step 4a → Step 4b: Go to purpose selector + fetch AI purposes
+  const goToPurpose = useCallback(async () => {
+    store.setPurposesLoading(true);
+    store.setSuggestedPurposes(null);
+    store.setPurposesError(false);
     store.setStep('purpose');
+
+    if (USE_MOCK_DATA) {
+      setTimeout(() => {
+        store.setSuggestedPurposes(MOCK_PURPOSES);
+        store.setPurposesLoading(false);
+      }, 1500);
+      return;
+    }
+
+    try {
+      const productName = store.product?.identified_name || store.product?.title || '';
+      const category = store.product?.identified_category || '기타';
+
+      const {data, error} = await supabase.functions.invoke('suggest-purposes', {
+        body: {
+          product_name: productName,
+          category,
+        },
+      });
+
+      if (error) throw error;
+
+      if (data?.purposes && data.purposes.length > 0) {
+        store.setSuggestedPurposes(data.purposes);
+      }
+    } catch (err: any) {
+      console.error('[suggest-purposes] error:', err.message);
+      store.setPurposesError(true);
+    } finally {
+      store.setPurposesLoading(false);
+    }
   }, [store]);
 
   // Step 4b → Step 5 or Step 7: Select purpose (or skip)
@@ -292,6 +361,7 @@ export function useAnalysisFlow() {
         );
 
         if (error) throw error;
+        if (data?.error) throw new Error(data.error);
 
         store.setFitnessData(data.fitness, data.alternatives);
         store.setStep('fitness');
@@ -320,24 +390,16 @@ export function useAnalysisFlow() {
     }
 
     try {
-      console.log('[price] START - product_id:', store.product?.id);
       const response = await supabase.functions.invoke('analyze-price', {
         body: {product_id: store.product?.id},
       });
-      console.log('[price] response.data:', JSON.stringify(response.data)?.slice(0, 500));
-      console.log('[price] response.error:', response.error?.message);
 
-      if (response.error) {
-        // Edge Function 에러 응답 본문 읽기
-        const errBody = response.data || response.error?.message;
-        console.error('[price] ERROR BODY:', JSON.stringify(errBody));
-        throw new Error(typeof errBody === 'object' ? JSON.stringify(errBody) : errBody || response.error.message);
-      }
+      if (response.error) throw response.error;
+      if (response.data?.error) throw new Error(response.data.error);
 
       store.setPriceData(response.data.priceAnalysis, response.data.references);
       store.setStep('finalResult');
     } catch (err: any) {
-      console.error('[price] CATCH:', err.message);
       store.setError(err.message || '가격 분석에 실패했습니다');
       store.setStep('finalResult');
     }
@@ -361,6 +423,9 @@ export function useAnalysisFlow() {
     selectedCollectionId: store.selectedCollectionId,
     selectedPurposeId: store.selectedPurposeId,
     selectedPurposeLabel: store.selectedPurposeLabel,
+    suggestedPurposes: store.suggestedPurposes,
+    purposesLoading: store.purposesLoading,
+    purposesError: store.purposesError,
     fitnessAnalysis: store.fitnessAnalysis,
     alternatives: store.alternatives,
     priceAnalysis: store.priceAnalysis,

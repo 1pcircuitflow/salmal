@@ -72,9 +72,11 @@ export function FitnessResult({
                 <Text style={styles.altReason}>{alt.reason}</Text>
               </View>
               <View style={styles.altPriceCol}>
-                <Text style={styles.altPrice}>
-                  {formatPrice(alt.estimated_used_price)}
-                </Text>
+                {alt.estimated_used_price != null && alt.estimated_used_price > 0 && (
+                  <Text style={styles.altPrice}>
+                    {formatPrice(alt.estimated_used_price)}
+                  </Text>
+                )}
                 <Text style={styles.altScore}>{alt.fitness_score}점</Text>
               </View>
             </Animated.View>

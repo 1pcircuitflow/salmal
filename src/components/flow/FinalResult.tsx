@@ -45,15 +45,29 @@ export function FinalResult({
   const listedPrice = priceAnalysis?.listed_price || product.price;
   const fairPrice = priceAnalysis?.fair_price || product.price;
   const newPrice = priceAnalysis?.new_lowest_price || 0;
+  const isNoPriceProduct = listedPrice === 0;
   const maxPrice = Math.max(listedPrice, fairPrice, newPrice);
 
-  const priceBarData = [
-    {label: '판매가', value: listedPrice, color: colors.success},
-    {label: '적정가', value: fairPrice, color: colors.info},
-    ...(newPrice > 0
-      ? [{label: '신품가', value: newPrice, color: colors.textDisabled}]
-      : []),
-  ];
+  // 시세 데이터 출처
+  const marketSource = (priceAnalysis?.raw_ai_response as any)?.market_data_source;
+  const hasRealMarketData = marketSource && marketSource !== 'ai_estimate';
+
+  const priceBarData = isNoPriceProduct
+    ? [
+        ...(fairPrice > 0
+          ? [{label: '적정 중고가', value: fairPrice, color: colors.info}]
+          : []),
+        ...(newPrice > 0
+          ? [{label: '신품가', value: newPrice, color: colors.textDisabled}]
+          : []),
+      ]
+    : [
+        {label: '판매가', value: listedPrice, color: colors.success},
+        {label: '적정가', value: fairPrice, color: colors.info},
+        ...(newPrice > 0
+          ? [{label: '신품가', value: newPrice, color: colors.textDisabled}]
+          : []),
+      ];
 
   return (
     <View style={styles.container}>
@@ -89,11 +103,35 @@ export function FinalResult({
 
       {/* Price comparison */}
       <Card>
+        {/* 가격 미표시 안내 */}
+        {isNoPriceProduct && (
+          <View style={styles.noPriceBanner}>
+            <Text style={styles.noPriceText}>
+              판매자가 가격을 표시하지 않은 제품입니다
+            </Text>
+          </View>
+        )}
+
+        {/* 시세 데이터 출처 */}
+        {hasRealMarketData && (
+          <View style={styles.marketSourceBadge}>
+            <Text style={styles.marketSourceText}>
+              {marketSource === 'naver_danawa' ? '네이버+다나와 실시세 기반' :
+               marketSource === 'naver_shopping' ? '네이버 쇼핑 실시세 기반' :
+               marketSource === 'danawa' ? '다나와 실시세 기반' : ''}
+            </Text>
+          </View>
+        )}
+
         {/* Price summary boxes */}
         <View style={styles.priceGrid}>
           {[
-            {label: '판매가', value: formatPrice(listedPrice), color: colors.textPrimary},
-            {label: '적정 중고가', value: formatPrice(fairPrice), color: colors.infoDark},
+            ...(isNoPriceProduct
+              ? []
+              : [{label: '판매가', value: formatPrice(listedPrice), color: colors.textPrimary}]),
+            ...(fairPrice > 0
+              ? [{label: '적정 중고가', value: formatPrice(fairPrice), color: colors.infoDark}]
+              : []),
             ...(newPrice > 0
               ? [{label: '신품 최저가', value: formatPrice(newPrice), color: colors.textTertiary}]
               : []),
@@ -575,5 +613,32 @@ const styles = StyleSheet.create({
   resetText: {
     fontSize: 12,
     color: colors.textMuted,
+  },
+  // 가격 미표시
+  noPriceBanner: {
+    backgroundColor: colors.warningLight,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+    alignItems: 'center' as const,
+  },
+  noPriceText: {
+    fontSize: 11,
+    fontWeight: '600' as const,
+    color: colors.warningDark,
+  },
+  // 시세 출처 배지
+  marketSourceBadge: {
+    backgroundColor: colors.infoLight,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginBottom: 10,
+    alignSelf: 'flex-start' as const,
+  },
+  marketSourceText: {
+    fontSize: 9,
+    fontWeight: '700' as const,
+    color: colors.infoDark,
   },
 });

@@ -48,6 +48,7 @@ export const colors = {
   // Info (Blue)
   info: '#3B82F6',
   infoDark: '#2563EB',
+  infoLight: '#DBEAFE',
 
   // Platform colors
   daangn: '#FF6F0F',

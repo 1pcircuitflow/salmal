@@ -8,6 +8,7 @@ import {
   Alternative,
   PriceAnalysis,
   PriceReference,
+  Purpose,
 } from '../lib/types';
 
 interface FlowState {
@@ -31,6 +32,11 @@ interface FlowState {
   selectedPurposeId: string | null;
   selectedPurposeLabel: string | null;
 
+  // Suggested purposes (from AI)
+  suggestedPurposes: Purpose[] | null;
+  purposesLoading: boolean;
+  purposesError: boolean;
+
   // Fitness analysis (populated after AI analysis)
   fitnessAnalysis: FitnessAnalysis | null;
   alternatives: Alternative[];
@@ -50,6 +56,9 @@ interface FlowState {
   selectModel: (model: ModelCandidate | null) => void;
   setCollection: (collectionId: string | null) => void;
   setPurpose: (purposeId: string | null, purposeLabel: string | null) => void;
+  setSuggestedPurposes: (purposes: Purpose[] | null) => void;
+  setPurposesLoading: (loading: boolean) => void;
+  setPurposesError: (error: boolean) => void;
   setFitnessData: (
     fitness: FitnessAnalysis,
     alts: Alternative[],
@@ -73,6 +82,9 @@ const initialState = {
   selectedCollectionId: null,
   selectedPurposeId: null,
   selectedPurposeLabel: null,
+  suggestedPurposes: null,
+  purposesLoading: false,
+  purposesError: false,
   fitnessAnalysis: null,
   alternatives: [],
   priceAnalysis: null,
@@ -110,6 +122,15 @@ export const useFlowStore = create<FlowState>((set) => ({
       selectedPurposeId: purposeId,
       selectedPurposeLabel: purposeLabel,
     }),
+
+  setSuggestedPurposes: (purposes) =>
+    set({suggestedPurposes: purposes}),
+
+  setPurposesLoading: (loading) =>
+    set({purposesLoading: loading}),
+
+  setPurposesError: (error) =>
+    set({purposesError: error}),
 
   setFitnessData: (fitness, alts) =>
     set({

@@ -101,6 +101,10 @@ export function AnalysisFlowScreen() {
     flow.selectPurpose(null, null);
   }, [flow]);
 
+  const handlePurposeRetry = useCallback(() => {
+    flow.goToPurpose();
+  }, [flow]);
+
   const handleFitnessDone = useCallback(() => {
     flow.goToStep('fitness');
   }, [flow]);
@@ -234,9 +238,12 @@ export function AnalysisFlowScreen() {
 
           {flow.step === 'purpose' && (
             <PurposeSelector
-              category={flow.product?.identified_category}
+              purposes={flow.suggestedPurposes}
+              loading={flow.purposesLoading}
+              error={flow.purposesError}
               onSelect={handlePurposeSelect}
               onSkip={handlePurposeSkip}
+              onRetry={handlePurposeRetry}
             />
           )}
 
