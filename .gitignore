@@ -1,3 +1,11 @@
+# Environment variables (인증 정보)
+.env
+.env.local
+.env.production
+
+# Debug logs
+logcat*.txt
+
 # OSX
 #
 .DS_Store

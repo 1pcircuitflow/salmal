@@ -19,3 +19,13 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// 모든 서브프로젝트의 compileSdkVersion을 강제로 맞춤
+subprojects { sub ->
+    sub.plugins.withId("com.android.library") {
+        sub.android {
+            compileSdkVersion rootProject.ext.compileSdkVersion
+            buildToolsVersion rootProject.ext.buildToolsVersion
+        }
+    }
+}
